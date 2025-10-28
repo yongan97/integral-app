@@ -89,6 +89,34 @@ a {
     --chart-4: 230 80% 60%;
     --chart-5: 195 60% 55%;
   }
+
+  .veta {
+    /* Veta Brand Mode - Official Vetacap Colors */
+    --background: 224 95% 16%;   /* Azul Respaldo #021751 */
+    --foreground: 0 0% 100%;     /* White text */
+    --card: 224 95% 20%;
+    --card-foreground: 0 0% 100%;
+    --popover: 224 95% 18%;
+    --popover-foreground: 0 0% 100%;
+    --primary: 229 87% 47%;      /* Azul Impulso #1036E2 */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 229 73% 64%;    /* Secondary blue #4C68E9 */
+    --secondary-foreground: 0 0% 100%;
+    --muted: 224 95% 22%;
+    --muted-foreground: 0 0% 75%;
+    --accent: 120 100% 39%;      /* Verde Activo #00C600 */
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 224 95% 25%;
+    --input: 224 95% 22%;
+    --ring: 229 87% 47%;         /* Azul Impulso */
+    --chart-1: 229 87% 47%;      /* Azul Impulso #1036E2 */
+    --chart-2: 120 100% 39%;     /* Verde Activo #00C600 */
+    --chart-3: 229 73% 64%;      /* Secondary blue #4C68E9 */
+    --chart-4: 120 68% 62%;      /* Light green #4CD74C */
+    --chart-5: 120 62% 76%;      /* Lighter green #99E899 */
+  }
 }
 
 

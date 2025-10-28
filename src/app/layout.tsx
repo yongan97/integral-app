@@ -30,6 +30,7 @@ export default function RootLayout({
             defaultTheme="dark"
             enableSystem
             disableTransitionOnChange
+            themes={["light", "dark", "veta"]}
           >
             <div className="relative min-h-screen flex flex-col">
               <Navbar />
