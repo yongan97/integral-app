@@ -1,89 +1,141 @@
-import { pgTable, text, timestamp, uuid, decimal, integer, index } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  boolean,
+  integer,
+  jsonb,
+  numeric,
+  index,
+} from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// Users table
-export const users = pgTable("users", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  email: text("email").notNull().unique(),
-  name: text("name"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+// ============================================================================
+// Files Table
+// ============================================================================
+
+export const files = pgTable(
+  "files",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    hash: text("hash").notNull().unique(),
+    mime: text("mime").notNull(),
+    size: integer("size").notNull(),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).defaultNow().notNull(),
+    enabled: boolean("enabled").default(true).notNull(),
+    storageKey: text("storage_key"),
+  },
+  (table) => ({
+    hashIdx: index("files_hash_idx").on(table.hash),
+  })
+);
+
+export const insertFileSchema = createInsertSchema(files, {
+  name: z.string().min(1, "File name is required"),
+  hash: z.string().min(1, "File hash is required"),
+  mime: z.string().min(1, "MIME type is required"),
+  size: z.number().positive("File size must be positive"),
+  storageKey: z.string().optional(),
+});
+export const selectFileSchema = createSelectSchema(files);
+export type File = z.infer<typeof selectFileSchema>;
+export type NewFile = z.infer<typeof insertFileSchema>;
+
+// ============================================================================
+// Positions Raw Table
+// ============================================================================
+
+export const positionsRaw = pgTable("positions_raw", {
+  id: serial("id").primaryKey(),
+  fileId: integer("file_id")
+    .notNull()
+    .references(() => files.id, { onDelete: "cascade" }),
+  rowIndex: integer("row_index").notNull(),
+  jsonRaw: jsonb("json_raw").notNull(),
+  parsedAt: timestamp("parsed_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users);
-export const selectUserSchema = createSelectSchema(users);
-export type User = z.infer<typeof selectUserSchema>;
-export type NewUser = z.infer<typeof insertUserSchema>;
-
-// Accounts table (cuentas)
-export const accounts = pgTable("accounts", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  institution: text("institution").notNull(),
-  accountNumber: text("account_number"),
-  currency: text("currency").notNull().default("ARS"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-}, (table) => ({
-  userIdIdx: index("accounts_user_id_idx").on(table.userId),
-}));
-
-export const insertAccountSchema = createInsertSchema(accounts);
-export const selectAccountSchema = createSelectSchema(accounts);
-export type Account = z.infer<typeof selectAccountSchema>;
-export type NewAccount = z.infer<typeof insertAccountSchema>;
-
-// Transactions table (movimientos)
-export const transactions = pgTable("transactions", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  accountId: uuid("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
-  date: timestamp("date").notNull(),
-  description: text("description").notNull(),
-  amount: decimal("amount", { precision: 20, scale: 2 }).notNull(),
-  type: text("type").notNull(), // 'debit' | 'credit'
-  category: text("category"),
-  ticker: text("ticker"), // Para inversiones
-  quantity: decimal("quantity", { precision: 20, scale: 8 }),
-  price: decimal("price", { precision: 20, scale: 2 }),
-  metadata: text("metadata"), // JSON string para datos adicionales
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-}, (table) => ({
-  accountIdIdx: index("transactions_account_id_idx").on(table.accountId),
-  dateIdx: index("transactions_date_idx").on(table.date),
-  tickerIdx: index("transactions_ticker_idx").on(table.ticker),
-}));
-
-export const insertTransactionSchema = createInsertSchema(transactions, {
-  amount: z.string().regex(/^-?\d+(\.\d{1,2})?$/, "Invalid amount format"),
-  quantity: z.string().regex(/^-?\d+(\.\d{1,8})?$/, "Invalid quantity format").optional(),
-  price: z.string().regex(/^-?\d+(\.\d{1,2})?$/, "Invalid price format").optional(),
+export const insertPositionRawSchema = createInsertSchema(positionsRaw, {
+  fileId: z.number().positive("File ID is required"),
+  rowIndex: z.number().nonnegative("Row index must be non-negative"),
+  jsonRaw: z.record(z.string(), z.unknown()).or(z.array(z.unknown())),
 });
-export const selectTransactionSchema = createSelectSchema(transactions);
-export type Transaction = z.infer<typeof selectTransactionSchema>;
-export type NewTransaction = z.infer<typeof insertTransactionSchema>;
+export const selectPositionRawSchema = createSelectSchema(positionsRaw);
+export type PositionRaw = z.infer<typeof selectPositionRawSchema>;
+export type NewPositionRaw = z.infer<typeof insertPositionRawSchema>;
 
-// Holdings table (tenencias actuales)
-export const holdings = pgTable("holdings", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  accountId: uuid("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
-  ticker: text("ticker").notNull(),
-  quantity: decimal("quantity", { precision: 20, scale: 8 }).notNull(),
-  averagePrice: decimal("average_price", { precision: 20, scale: 2 }).notNull(),
-  currentPrice: decimal("current_price", { precision: 20, scale: 2 }),
-  lastUpdated: timestamp("last_updated").defaultNow().notNull(),
-}, (table) => ({
-  accountIdIdx: index("holdings_account_id_idx").on(table.accountId),
-  tickerIdx: index("holdings_ticker_idx").on(table.ticker),
-}));
+// ============================================================================
+// Instruments Map Table
+// ============================================================================
 
-export const insertHoldingSchema = createInsertSchema(holdings, {
-  quantity: z.string().regex(/^-?\d+(\.\d{1,8})?$/, "Invalid quantity format"),
-  averagePrice: z.string().regex(/^-?\d+(\.\d{1,2})?$/, "Invalid price format"),
-  currentPrice: z.string().regex(/^-?\d+(\.\d{1,2})?$/, "Invalid price format").optional(),
+export const instrumentsMap = pgTable("instruments_map", {
+  instrumentKey: text("instrument_key").primaryKey(),
+  symbol: text("symbol").notNull(),
+  market: text("market").notNull(),
+  isin: text("isin"),
+  currency: text("currency").notNull(),
 });
-export const selectHoldingSchema = createSelectSchema(holdings);
-export type Holding = z.infer<typeof selectHoldingSchema>;
-export type NewHolding = z.infer<typeof insertHoldingSchema>;
+
+export const insertInstrumentMapSchema = createInsertSchema(instrumentsMap, {
+  instrumentKey: z.string().min(1, "Instrument key is required"),
+  symbol: z.string().min(1, "Symbol is required"),
+  market: z.string().min(1, "Market is required"),
+  isin: z.string().optional(),
+  currency: z.string().min(1, "Currency is required"),
+});
+export const selectInstrumentMapSchema = createSelectSchema(instrumentsMap);
+export type InstrumentMap = z.infer<typeof selectInstrumentMapSchema>;
+export type NewInstrumentMap = z.infer<typeof insertInstrumentMapSchema>;
+
+// ============================================================================
+// Positions Normalized Table
+// ============================================================================
+
+export const positionsNormalized = pgTable(
+  "positions_normalized",
+  {
+    id: serial("id").primaryKey(),
+    fileId: integer("file_id")
+      .notNull()
+      .references(() => files.id, { onDelete: "cascade" }),
+    instrumentKey: text("instrument_key")
+      .notNull()
+      .references(() => instrumentsMap.instrumentKey, { onDelete: "restrict" }),
+    symbol: text("symbol"),
+    market: text("market"),
+    isin: text("isin"),
+    qty: numeric("qty", { precision: 20, scale: 8 }).notNull(),
+    price: numeric("price", { precision: 20, scale: 8 }),
+    currency: text("currency").notNull(),
+    asOfDate: timestamp("as_of_date", { withTimezone: true }),
+    sourceRowRef: text("source_row_ref"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    fileIdIdx: index("positions_normalized_file_id_idx").on(table.fileId),
+    instrumentKeyIdx: index("positions_normalized_instrument_key_idx").on(table.instrumentKey),
+    symbolMarketIdx: index("positions_normalized_symbol_market_idx").on(
+      table.symbol,
+      table.market
+    ),
+  })
+);
+
+export const insertPositionNormalizedSchema = createInsertSchema(positionsNormalized, {
+  fileId: z.number().positive("File ID is required"),
+  instrumentKey: z.string().min(1, "Instrument key is required"),
+  symbol: z.string().optional(),
+  market: z.string().optional(),
+  isin: z.string().optional(),
+  qty: z.string().regex(/^-?\d+(\.\d{1,8})?$/, "Invalid quantity format"),
+  price: z.string().regex(/^-?\d+(\.\d{1,8})?$/, "Invalid price format").optional(),
+  currency: z.string().min(1, "Currency is required"),
+  asOfDate: z.date().optional(),
+  sourceRowRef: z.string().optional(),
+});
+export const selectPositionNormalizedSchema = createSelectSchema(positionsNormalized);
+export type PositionNormalized = z.infer<typeof selectPositionNormalizedSchema>;
+export type NewPositionNormalized = z.infer<typeof insertPositionNormalizedSchema>;

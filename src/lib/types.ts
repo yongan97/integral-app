@@ -1,4 +1,9 @@
-import type { Transaction, Account, Holding } from "@/db/schema";
+import type {
+  File,
+  PositionRaw,
+  PositionNormalized,
+  InstrumentMap,
+} from "@/db/schema";
 
 // ============================================================================
 // File Types
@@ -202,4 +207,4 @@ export interface LogEntry {
 // Re-exports from schema
 // ============================================================================
 
-export type { Transaction, Account, Holding };
+export type { File, PositionRaw, PositionNormalized, InstrumentMap };

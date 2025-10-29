@@ -29,7 +29,8 @@
       "Bash(cmd.exe //c taskkill //F //PID 27072)",
       "Bash(cmd.exe //c taskkill //F //PID 15136)",
       "Bash(rm:*)",
-      "Bash(mkdir:*)"
+      "Bash(mkdir:*)",
+      "Bash(npm run db:generate:*)"
     ],
     "deny": [],
     "ask": []
