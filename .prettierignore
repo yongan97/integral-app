@@ -1,0 +1,8 @@
+node_modules
+.next
+dist
+build
+.vercel
+drizzle
+*.lock
+package-lock.json

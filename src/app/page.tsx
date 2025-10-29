@@ -1,77 +1,110 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { BarChart3, FileUp, PieChart, TrendingUp } from "lucide-react";
 
 export default function Home() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-24 bg-gradient-to-b from-background to-muted/20">
-      <div className="max-w-4xl w-full space-y-8">
-        <div className="text-center space-y-2">
-          <h1 className="text-5xl font-bold tracking-tight">Integral</h1>
-          <p className="text-xl text-muted-foreground">
-            Sistema de gestión de portafolio de inversiones
+    <main className="min-h-screen bg-gradient-to-b from-background via-background to-muted/20">
+      {/* Hero Section */}
+      <section className="container mx-auto px-4 py-24 md:py-32">
+        <div className="max-w-4xl mx-auto text-center space-y-8">
+          <div className="space-y-4">
+            <h1 className="text-6xl md:text-7xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+              Integral
+            </h1>
+            <p className="text-xl md:text-2xl text-muted-foreground max-w-2xl mx-auto">
+              Sistema integral de gestión de portafolio de inversiones
+            </p>
+            <p className="text-base text-muted-foreground/80 max-w-xl mx-auto">
+              Consolida, analiza y exporta tus posiciones de múltiples cuentas en un solo lugar
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-4 justify-center pt-4">
+            <Link href="/dashboard">
+              <Button size="lg" className="text-lg px-8">
+                Ir a Integral
+              </Button>
+            </Link>
+            <Button size="lg" variant="outline" className="text-lg px-8">
+              Ver Documentación
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* Features Section */}
+      <section className="container mx-auto px-4 py-16">
+        <div className="max-w-6xl mx-auto">
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex flex-col items-center text-center space-y-3">
+                  <div className="p-3 bg-primary/10 rounded-full">
+                    <FileUp className="w-6 h-6 text-primary" />
+                  </div>
+                  <h3 className="font-semibold">Importación Automática</h3>
+                  <p className="text-sm text-muted-foreground">
+                    CSV, Excel y PDF de múltiples instituciones
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex flex-col items-center text-center space-y-3">
+                  <div className="p-3 bg-primary/10 rounded-full">
+                    <PieChart className="w-6 h-6 text-primary" />
+                  </div>
+                  <h3 className="font-semibold">Consolidación</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Vista unificada de todas tus posiciones
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex flex-col items-center text-center space-y-3">
+                  <div className="p-3 bg-primary/10 rounded-full">
+                    <BarChart3 className="w-6 h-6 text-primary" />
+                  </div>
+                  <h3 className="font-semibold">Análisis en Tiempo Real</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Ganancias, pérdidas y composición
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex flex-col items-center text-center space-y-3">
+                  <div className="p-3 bg-primary/10 rounded-full">
+                    <TrendingUp className="w-6 h-6 text-primary" />
+                  </div>
+                  <h3 className="font-semibold">Exportación</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Reportes profesionales en Excel y PDF
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="container mx-auto px-4 py-8 mt-16">
+        <div className="text-center text-sm text-muted-foreground">
+          <p>
+            Stack: Next.js 16 • React 19 • TypeScript • Tailwind • Drizzle • PostgreSQL
           </p>
         </div>
-
-        <div className="grid md:grid-cols-3 gap-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Next.js 16</CardTitle>
-              <CardDescription>App Router + React 19</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Framework moderno con Server Components
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Drizzle ORM</CardTitle>
-              <CardDescription>PostgreSQL + Type Safety</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                ORM tipado con Neon/Supabase
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Exports</CardTitle>
-              <CardDescription>Excel + PDF</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Reportes profesionales listos para usar
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Card className="border-2">
-          <CardHeader>
-            <CardTitle>¿Próximos pasos?</CardTitle>
-            <CardDescription>Configura tu base de datos para comenzar</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <ol className="list-decimal list-inside space-y-2 text-sm">
-              <li>Configurar <code className="bg-muted px-1 py-0.5 rounded">DATABASE_URL</code> en <code className="bg-muted px-1 py-0.5 rounded">.env.local</code></li>
-              <li>Ejecutar <code className="bg-muted px-1 py-0.5 rounded">npm run db:push</code> para crear las tablas</li>
-              <li>Usar <code className="bg-muted px-1 py-0.5 rounded">npm run db:studio</code> para explorar la base de datos</li>
-            </ol>
-            <div className="flex gap-2 pt-2">
-              <Button variant="default">Ver API Docs</Button>
-              <Button variant="outline">Abrir README</Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="text-center text-sm text-muted-foreground">
-          <p>Stack: Next.js • TypeScript • Tailwind • shadcn/ui • Drizzle • PostgreSQL</p>
-        </div>
-      </div>
+      </footer>
     </main>
   );
 }

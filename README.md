@@ -1,6 +1,6 @@
 # Integral
 
-Sistema de gestión de portafolio de inversiones construido con Next.js, Drizzle ORM y PostgreSQL.
+Sistema integral de gestión de portafolio de inversiones. Importa, consolida y analiza tus posiciones de múltiples cuentas y brokers en un solo lugar.
 
 ## Stack Tecnológico
 
