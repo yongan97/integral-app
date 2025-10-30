@@ -44,12 +44,31 @@ export function DropZone() {
 
     setIsUploading(true);
     try {
-      // TODO: Implementar lógica de upload
-      console.log("Uploading files:", files);
-      await new Promise((resolve) => setTimeout(resolve, 2000)); // Simular upload
+      const formData = new FormData();
+      files.forEach((uploadedFile) => {
+        formData.append("files", uploadedFile.file);
+      });
+
+      const response = await fetch("/api/files/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Error al subir archivos: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      console.log("Upload successful:", data);
+
+      // Clear files after successful upload
       setFiles([]);
+
+      // Reload the page to show updated files list
+      window.location.reload();
     } catch (error) {
       console.error("Upload error:", error);
+      alert(error instanceof Error ? error.message : "Error al subir archivos");
     } finally {
       setIsUploading(false);
     }

@@ -1,0 +1,130 @@
+import { NextRequest, NextResponse } from "next/server";
+import { filesRepo } from "@/lib/data";
+import { hashBuffer } from "@/lib/utils/hashing";
+import { uploadFile } from "@/lib/storage";
+
+export const dynamic = "force-dynamic";
+
+interface UploadResult {
+  success: boolean;
+  file?: {
+    id: number;
+    name: string;
+    hash: string;
+    size: number;
+    isDuplicate: boolean;
+  };
+  error?: string;
+}
+
+// POST /api/files/upload
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  try {
+    const formData = await request.formData();
+    const files = formData.getAll("files") as File[];
+
+    if (files.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "No files provided" },
+        { status: 400 }
+      );
+    }
+
+    const results: UploadResult[] = [];
+
+    for (const file of files) {
+      try {
+        // Convert to buffer
+        const arrayBuffer = await file.arrayBuffer();
+        const buffer = Buffer.from(arrayBuffer);
+
+        // Calculate hash
+        const hash = hashBuffer(buffer);
+
+        // Check if file already exists
+        const existingFile = await filesRepo.getByHash(hash);
+
+        if (existingFile) {
+          // File already exists, return reference
+          results.push({
+            success: true,
+            file: {
+              id: existingFile.id,
+              name: existingFile.name,
+              hash: existingFile.hash,
+              size: existingFile.size,
+              isDuplicate: true,
+            },
+          });
+          continue;
+        }
+
+        // Upload to storage
+        const storageResult = await uploadFile(buffer, file.name, hash);
+
+        if (!storageResult.success) {
+          results.push({
+            success: false,
+            error: `Failed to upload ${file.name}: ${storageResult.error}`,
+          });
+          continue;
+        }
+
+        // Save metadata to database
+        const newFile = await filesRepo.create({
+          name: file.name,
+          hash,
+          mime: file.type || "application/octet-stream",
+          size: file.size,
+          storageKey: storageResult.storageKey,
+          enabled: true,
+        });
+
+        results.push({
+          success: true,
+          file: {
+            id: newFile.id,
+            name: newFile.name,
+            hash: newFile.hash,
+            size: newFile.size,
+            isDuplicate: false,
+          },
+        });
+      } catch (error) {
+        console.error(`Error processing file ${file.name}:`, error);
+        results.push({
+          success: false,
+          error: `Failed to process ${file.name}: ${
+            error instanceof Error ? error.message : "Unknown error"
+          }`,
+        });
+      }
+    }
+
+    // Get updated files list
+    const allFiles = await filesRepo.getAll();
+
+    const hasErrors = results.some((r) => !r.success);
+
+    return NextResponse.json(
+      {
+        success: !hasErrors,
+        results,
+        files: allFiles,
+        message: `Processed ${results.length} file(s). ${
+          results.filter((r) => r.success).length
+        } succeeded, ${results.filter((r) => !r.success).length} failed.`,
+      },
+      { status: hasErrors ? 207 : 200 } // 207 Multi-Status if some failed
+    );
+  } catch (error) {
+    console.error("Upload error:", error);
+    return NextResponse.json(
+      {
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to upload files",
+      },
+      { status: 500 }
+    );
+  }
+}

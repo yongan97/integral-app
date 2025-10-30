@@ -1,6 +1,6 @@
 import { DropZone } from "@/components/dropzone/drop-zone";
 import { FilesList } from "@/components/files-list/files-list";
-import { SummaryCards } from "@/components/summary-cards/summary-cards";
+import { SummarySection } from "@/components/summary-cards/summary-section";
 import { PositionsTable } from "@/components/positions-table/positions-table";
 import { ConsolidationChart } from "@/components/consolidation-chart/consolidation-chart";
 
@@ -37,26 +37,18 @@ export default function DashboardPage() {
             <FilesList />
           </section>
 
-          {/* Summary Cards */}
-          <section>
-            <h2 className="text-lg font-semibold mb-3">Resumen</h2>
-            <SummaryCards />
+          {/* Summary Cards - Solo se muestra si hay archivos procesados */}
+          <SummarySection />
+
+          {/* Resumen con Gráfico centrado */}
+          <section className="flex flex-col items-center">
+            <ConsolidationChart />
           </section>
 
-          {/* Chart and Table Grid */}
-          <div className="grid lg:grid-cols-2 gap-6">
-            {/* Consolidation Chart */}
-            <section>
-              <h2 className="text-lg font-semibold mb-3">Distribución del Portafolio</h2>
-              <ConsolidationChart />
-            </section>
-
-            {/* Positions Table */}
-            <section>
-              <h2 className="text-lg font-semibold mb-3">Posiciones</h2>
-              <PositionsTable />
-            </section>
-          </div>
+          {/* Tabla de instrumentos debajo */}
+          <section>
+            <PositionsTable />
+          </section>
         </div>
       </main>
     </div>

@@ -1,3 +1,14 @@
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 
-// Add custom matchers or setup here if needed
+// Mock environment variables for unit tests
+if (!process.env.DATABASE_URL) {
+  process.env.DATABASE_URL = "postgresql://mock:mock@localhost:5432/mock";
+}
+
+// Mock database module before any imports
+vi.mock("@/db", () => ({
+  db: {
+    select: vi.fn(),
+    query: vi.fn(),
+  },
+}));

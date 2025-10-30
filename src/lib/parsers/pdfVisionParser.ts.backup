@@ -1,0 +1,266 @@
+import Anthropic from "@anthropic-ai/sdk";
+import type { ParseResult, ParsedRow } from "./types";
+import { logParseError } from "./utils";
+import { pdfToImages, imageToBase64 } from "@/lib/utils/pdfToImageSimple";
+
+/**
+ * Esquema esperado para la respuesta de AI Vision
+ */
+interface PortfolioData {
+  client?: {
+    name?: string;
+    accountNumber?: string;
+  };
+  date?: string; // ISO format
+  fxRate?: number | null;
+  totals?: {
+    usd?: number | null;
+    ars?: number | null;
+  };
+  positions: Array<{
+    category?: string; // "Acciones" | "CEDEARs" | "Fondos" | "Cuenta Corriente" | etc.
+    ticker: string;
+    description?: string;
+    quantity: number;
+    price?: number;
+    amountUSD?: number;
+    currency?: string;
+    variationPct?: number | null;
+    resultUSD?: number | null;
+  }>;
+}
+
+/**
+ * Prompt para extraer datos estructurados de PDFs de portafolios
+ */
+const PORTFOLIO_EXTRACTION_PROMPT = `
+Analiza este estado de portafolio de inversiones y extrae toda la información en formato JSON.
+
+**Estructura esperada:**
+{
+  "client": {
+    "name": "NOMBRE DEL CLIENTE",
+    "accountNumber": "12345"
+  },
+  "date": "2025-10-29",
+  "fxRate": 1477.86,
+  "totals": {
+    "usd": 201946.42,
+    "ars": 298765432.10
+  },
+  "positions": [
+    {
+      "category": "Acciones",
+      "ticker": "YPFD",
+      "description": "Y.P.F. S.A.",
+      "quantity": 1242,
+      "price": 34.93,
+      "amountUSD": 43385.65,
+      "currency": "USD",
+      "variationPct": 0.79,
+      "resultUSD": 338.40
+    },
+    {
+      "category": "CEDEARs",
+      "ticker": "QQQ",
+      "description": "CEDEAR INVESCO QQQ TRUST",
+      "quantity": 250,
+      "price": 31.92,
+      "amountUSD": 7981.09,
+      "currency": "USD",
+      "variationPct": 10.03,
+      "resultUSD": 727.59
+    },
+    {
+      "category": "Cuenta Corriente",
+      "ticker": "USD MEP",
+      "description": "Cuenta Corriente USD MEP",
+      "quantity": 60846.44,
+      "price": 1.00,
+      "amountUSD": 60846.44,
+      "currency": "USD"
+    }
+  ]
+}
+
+**Reglas importantes:**
+1. Extrae TODAS las posiciones individuales (acciones, CEDEARs, fondos, cuentas corrientes)
+2. NO incluyas las filas de subtotales ("Subtotal Acciones", "Subtotal CEDEARs", etc.)
+3. Para "Especie", usa el ticker corto (ej: "YPFD", no "YPFD Y.P.F. S.A.")
+4. La descripción debe incluir el nombre completo del activo
+5. Para cuentas corrientes, usa "Pesos" o "USD MEP" como ticker
+6. Todos los montos deben estar en USD si el PDF está valorizado en dólares
+7. Identifica la categoría correcta: "Acciones", "CEDEARs", "Fondos", "Cuenta Corriente"
+8. Si hay % de variación o resultado, inclúyelos
+9. Si falta algún campo opcional, omítelo o ponlo como null
+10. Asegúrate de que los números sean números (no strings)
+
+Responde SOLO con el JSON, sin texto adicional.
+`;
+
+/**
+ * Parsea un PDF de portafolio usando AI Vision (Claude)
+ *
+ * @param buffer - Buffer del archivo PDF
+ * @returns Resultado del parseo con filas y metadata
+ */
+export async function parsePDFWithVision(
+  buffer: ArrayBuffer
+): Promise<ParseResult> {
+  // Verificar que existe la API key
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+
+  if (!apiKey) {
+    throw new Error(
+      "ANTHROPIC_API_KEY is not set. Please configure it in .env.local to use AI Vision PDF parsing."
+    );
+  }
+
+  try {
+    console.log("[PDF Vision] Preparing PDF for Claude...");
+
+    // Convertir ArrayBuffer a Buffer y luego a base64
+    const pdfBuffer = Buffer.from(buffer);
+    const pdfBase64 = pdfBuffer.toString("base64");
+
+    console.log(`[PDF Vision] PDF size: ${(pdfBuffer.length / 1024).toFixed(2)} KB`);
+
+    // Inicializar cliente de Anthropic
+    const anthropic = new Anthropic({
+      apiKey: apiKey,
+    });
+
+    console.log("[PDF Vision] Sending request to Claude...");
+
+    // Hacer request a Claude con PDF directo
+    const message = await anthropic.messages.create({
+      model: "claude-3-opus-20240229",
+      max_tokens: 4096,
+      messages: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "document",
+              source: {
+                type: "base64",
+                media_type: "application/pdf",
+                data: pdfBase64,
+              },
+            },
+            {
+              type: "text",
+              text: PORTFOLIO_EXTRACTION_PROMPT,
+            },
+          ],
+        },
+      ],
+    });
+
+    // Extraer el texto de la respuesta
+    const responseText = message.content
+      .filter((block) => block.type === "text")
+      .map((block) => (block as any).text)
+      .join("\n");
+
+    console.log("[PDF Vision] Received response from Claude");
+
+    // Parsear JSON de la respuesta
+    let portfolioData: PortfolioData;
+    try {
+      // Limpiar la respuesta (por si tiene markdown code blocks)
+      const jsonText = responseText
+        .replace(/```json\n?/g, "")
+        .replace(/```\n?/g, "")
+        .trim();
+
+      portfolioData = JSON.parse(jsonText);
+    } catch (error) {
+      console.error("[PDF Vision] Failed to parse JSON response:", responseText);
+      throw new Error(
+        `Failed to parse Claude response as JSON: ${error instanceof Error ? error.message : "Unknown error"}`
+      );
+    }
+
+    // Validar que tenemos posiciones
+    if (!portfolioData.positions || portfolioData.positions.length === 0) {
+      throw new Error("No positions found in Claude response");
+    }
+
+    console.log(
+      `[PDF Vision] Extracted ${portfolioData.positions.length} positions`
+    );
+
+    // Convertir a ParseResult (formato esperado por Integral)
+    const rows: ParsedRow[] = portfolioData.positions.map((pos) => ({
+      especie: pos.ticker,
+      ticker: pos.ticker,
+      symbol: pos.ticker,
+      descripcion: pos.description || pos.ticker,
+      categoria: pos.category || "Otro",
+      cantidad: pos.quantity,
+      qty: pos.quantity,
+      quantity: pos.quantity,
+      precio: pos.price || null,
+      price: pos.price || null,
+      importe: pos.amountUSD || null,
+      amount: pos.amountUSD || null,
+      amountUSD: pos.amountUSD || null,
+      moneda: pos.currency || "USD",
+      currency: pos.currency || "USD",
+      variacion: pos.variationPct || null,
+      variationPct: pos.variationPct || null,
+      resultado: pos.resultUSD || null,
+      resultUSD: pos.resultUSD || null,
+    }));
+
+    // Metadata adicional
+    const meta: any = {
+      columns: [
+        "especie",
+        "ticker",
+        "descripcion",
+        "categoria",
+        "cantidad",
+        "precio",
+        "importe",
+        "moneda",
+        "variacion",
+        "resultado",
+      ],
+      source: "ai-vision",
+      model: "claude-3-opus-20240229",
+    };
+
+    // Agregar metadata del portafolio si existe
+    if (portfolioData.client) {
+      meta.client = portfolioData.client;
+    }
+    if (portfolioData.date) {
+      meta.date = portfolioData.date;
+    }
+    if (portfolioData.fxRate) {
+      meta.fxRate = portfolioData.fxRate;
+    }
+    if (portfolioData.totals) {
+      meta.totals = portfolioData.totals;
+    }
+
+    return {
+      rows,
+      meta,
+    };
+  } catch (error) {
+    logParseError("PDF Vision parsing", error);
+    throw new Error(
+      `Failed to parse PDF with AI Vision: ${error instanceof Error ? error.message : "Unknown error"}`
+    );
+  }
+}
+
+/**
+ * Verifica si AI Vision está disponible (si existe API key configurada)
+ */
+export function isVisionAvailable(): boolean {
+  return !!process.env.ANTHROPIC_API_KEY;
+}

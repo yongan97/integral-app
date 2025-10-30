@@ -47,17 +47,37 @@ export async function PATCH(
 
     const body = await request.json();
 
-    const file = await filesRepo.update(fileId, body);
+    // Validate allowed fields
+    const allowedFields = ["enabled", "name"];
+    const updateData: { enabled?: boolean; name?: string } = {};
+
+    for (const field of allowedFields) {
+      if (field in body) {
+        updateData[field as keyof typeof updateData] = body[field];
+      }
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json(
+        { success: false, error: "No valid fields to update" },
+        { status: 400 }
+      );
+    }
+
+    const file = await filesRepo.update(fileId, updateData);
 
     return NextResponse.json({
       success: true,
-      data: file,
+      file,
       message: "File updated successfully",
     });
   } catch (error) {
     console.error("Error updating file:", error);
     return NextResponse.json(
-      { success: false, error: "Failed to update file" },
+      {
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to update file",
+      },
       { status: 500 }
     );
   }

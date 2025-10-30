@@ -1,40 +1,20 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { FileText, Download, Trash2, CheckCircle, AlertCircle, Clock } from "lucide-react";
-import type { ParsedFile } from "@/lib/types";
+import { FileText, Download, Trash2, CheckCircle, AlertCircle, Clock, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
-// Mock data - en producción viene de la DB
-const mockFiles: ParsedFile[] = [
-  {
-    id: "1",
-    name: "galicia-enero-2024.csv",
-    type: "csv",
-    size: 45600,
-    hash: "abc123",
-    uploadedAt: new Date("2024-01-15"),
-    status: "completed",
-  },
-  {
-    id: "2",
-    name: "santander-portfolio.xlsx",
-    type: "xlsx",
-    size: 128000,
-    hash: "def456",
-    uploadedAt: new Date("2024-01-10"),
-    status: "completed",
-  },
-  {
-    id: "3",
-    name: "byma-resumen.pdf",
-    type: "pdf",
-    size: 256000,
-    hash: "ghi789",
-    uploadedAt: new Date("2024-01-05"),
-    status: "processing",
-  },
-];
+interface FileFromDB {
+  id: number;
+  name: string;
+  mime: string;
+  size: number;
+  hash: string;
+  uploadedAt: Date;
+  enabled: boolean;
+}
 
 const statusConfig = {
   completed: {
@@ -60,7 +40,99 @@ const statusConfig = {
 };
 
 export function FilesList() {
-  const files = mockFiles; // TODO: Fetch from API
+  const [files, setFiles] = useState<FileFromDB[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [totalInstruments, setTotalInstruments] = useState<number>(0);
+
+  // Fetch files and summary data
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        // Fetch files
+        const filesResponse = await fetch("/api/files");
+        if (!filesResponse.ok) {
+          throw new Error("Failed to fetch files");
+        }
+        const filesData = await filesResponse.json();
+        if (filesData.success) {
+          setFiles(filesData.data.map((file: any) => ({
+            ...file,
+            uploadedAt: new Date(file.uploadedAt),
+          })));
+        }
+
+        // Fetch summary for total instruments
+        const summaryResponse = await fetch("/api/summary");
+        if (summaryResponse.ok) {
+          const summaryData = await summaryResponse.json();
+          if (summaryData.success) {
+            setTotalInstruments(summaryData.data.totalInstruments || 0);
+          }
+        }
+      } catch (error) {
+        console.error("Error fetching data:", error);
+        toast.error("Error al cargar los archivos");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchData();
+  }, []);
+
+  // Handle delete
+  async function handleDelete(fileId: number) {
+    if (!confirm("¿Estás seguro que querés eliminar este archivo?")) {
+      return;
+    }
+
+    setDeletingId(fileId);
+    try {
+      const response = await fetch(`/api/files/${fileId}`, {
+        method: "DELETE",
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to delete file");
+      }
+
+      const data = await response.json();
+      if (data.success) {
+        setFiles(files.filter((f) => f.id !== fileId));
+        toast.success("Archivo eliminado correctamente");
+
+        // Update total instruments count after deletion
+        const summaryResponse = await fetch("/api/summary");
+        if (summaryResponse.ok) {
+          const summaryData = await summaryResponse.json();
+          if (summaryData.success) {
+            setTotalInstruments(summaryData.data.totalInstruments || 0);
+          }
+        }
+      } else {
+        throw new Error(data.error || "Failed to delete file");
+      }
+    } catch (error) {
+      console.error("Error deleting file:", error);
+      toast.error("Error al eliminar el archivo");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="py-12">
+          <div className="text-center text-muted-foreground">
+            <Loader2 className="w-12 h-12 mx-auto mb-3 opacity-50 animate-spin" />
+            <p>Cargando archivos...</p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (files.length === 0) {
     return (
@@ -78,12 +150,23 @@ export function FilesList() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Archivos Recientes</CardTitle>
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base">Archivos Recientes</CardTitle>
+          {totalInstruments > 0 && (
+            <span className="text-sm text-muted-foreground font-normal">
+              Instrumentos {files.length > 1 ? "totales " : ""}leídos:{" "}
+              <span className="font-semibold text-foreground">{totalInstruments}</span>
+            </span>
+          )}
+        </div>
       </CardHeader>
       <CardContent>
         <div className="space-y-3">
           {files.map((file) => {
-            const StatusIcon = statusConfig[file.status].icon;
+            const isDeleting = deletingId === file.id;
+            const status = file.enabled ? "completed" : "pending";
+            const StatusIcon = statusConfig[status].icon;
+
             return (
               <div
                 key={file.id}
@@ -100,22 +183,39 @@ export function FilesList() {
                   </div>
                   <div className="flex items-center gap-2">
                     <StatusIcon
-                      className={`w-4 h-4 ${statusConfig[file.status].className}`}
+                      className={`w-4 h-4 ${statusConfig[status].className}`}
                     />
                     <span
-                      className={`text-xs font-medium ${statusConfig[file.status].className}`}
+                      className={`text-xs font-medium ${statusConfig[status].className}`}
                     >
-                      {statusConfig[file.status].label}
+                      {statusConfig[status].label}
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1 ml-4">
-                  <Button size="sm" variant="ghost">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={isDeleting}
+                    onClick={() => {
+                      // TODO: Implement download functionality
+                      toast.info("Función de descarga próximamente");
+                    }}
+                  >
                     <Download className="w-4 h-4" />
                   </Button>
-                  <Button size="sm" variant="ghost">
-                    <Trash2 className="w-4 h-4" />
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={isDeleting}
+                    onClick={() => handleDelete(file.id)}
+                  >
+                    {isDeleting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-4 h-4" />
+                    )}
                   </Button>
                 </div>
               </div>

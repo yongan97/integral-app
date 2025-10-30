@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { filesRepo } from "@/lib/data";
+import { getMultipleFileStats } from "@/lib/data/file-stats";
 import type { NewFile } from "@/db/schema";
 
 export const dynamic = "force-dynamic";
@@ -9,8 +10,22 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const searchParams = request.nextUrl.searchParams;
     const includeDisabled = searchParams.get("includeDisabled") === "true";
+    const includeStats = searchParams.get("includeStats") === "true";
 
     const files = await filesRepo.getAll({ includeDisabled });
+
+    // Optionally include error statistics
+    if (includeStats) {
+      const fileIds = files.map((f) => f.id);
+      const statsMap = await getMultipleFileStats(fileIds);
+
+      const filesWithStats = files.map((file) => ({
+        ...file,
+        stats: statsMap.get(file.id) || null,
+      }));
+
+      return NextResponse.json({ success: true, data: filesWithStats });
+    }
 
     return NextResponse.json({ success: true, data: files });
   } catch (error) {

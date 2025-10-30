@@ -1,19 +1,18 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Wallet, TrendingUp, PieChart, Activity } from "lucide-react";
-import type { DashboardSummary } from "@/lib/types";
+import { Wallet, TrendingUp, PieChart, FileText, Loader2 } from "lucide-react";
 
-// Mock data - en producción viene de la API
-const mockSummary: DashboardSummary = {
-  totalAccounts: 3,
-  totalTransactions: 145,
-  totalPositions: 12,
-  portfolioValue: 125450.75,
-  totalGainLoss: 8234.5,
-  totalGainLossPercent: 7.03,
-  lastUpdate: new Date(),
-};
+interface Summary {
+  totalFiles: number;
+  totalPositions: number;
+  totalInstruments: number;
+  portfolioValue: number;
+  totalGainLoss: number;
+  totalGainLossPercent: number;
+  lastUpdate: Date;
+}
 
 interface SummaryCardProps {
   title: string;
@@ -41,12 +40,31 @@ function SummaryCard({ title, value, subtitle, icon, trend }: SummaryCardProps) 
 }
 
 export function SummaryCards() {
-  const summary = mockSummary; // TODO: Fetch from API
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchSummary() {
+      try {
+        const response = await fetch("/api/summary");
+        const result = await response.json();
+        if (result.success) {
+          setSummary(result.data);
+        }
+      } catch (error) {
+        console.error("Error fetching summary:", error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchSummary();
+  }, []);
 
   const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("es-AR", {
+    return new Intl.NumberFormat("en-US", {
       style: "currency",
-      currency: "ARS",
+      currency: "USD",
       minimumFractionDigits: 2,
     }).format(value);
   };
@@ -55,12 +73,31 @@ export function SummaryCards() {
     return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
   };
 
+  if (loading) {
+    return (
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {[...Array(4)].map((_, i) => (
+          <Card key={i}>
+            <CardContent className="flex items-center justify-center h-32">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
+  // Si no hay archivos procesados, no mostrar nada
+  if (!summary || summary.totalFiles === 0) {
+    return null;
+  }
+
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       <SummaryCard
         title="Valor del Portafolio"
         value={formatCurrency(summary.portfolioValue)}
-        subtitle="Total en todas las cuentas"
+        subtitle="Total en USD"
         icon={<Wallet className="h-4 w-4 text-muted-foreground" />}
       />
 
@@ -75,15 +112,15 @@ export function SummaryCards() {
       <SummaryCard
         title="Posiciones Activas"
         value={summary.totalPositions}
-        subtitle={`En ${summary.totalAccounts} cuentas`}
+        subtitle={`En ${summary.totalInstruments} instrumentos`}
         icon={<PieChart className="h-4 w-4 text-muted-foreground" />}
       />
 
       <SummaryCard
-        title="Transacciones"
-        value={summary.totalTransactions}
-        subtitle="Total registradas"
-        icon={<Activity className="h-4 w-4 text-muted-foreground" />}
+        title="Archivos Procesados"
+        value={summary.totalFiles}
+        subtitle="Con AI Vision"
+        icon={<FileText className="h-4 w-4 text-muted-foreground" />}
       />
     </div>
   );
